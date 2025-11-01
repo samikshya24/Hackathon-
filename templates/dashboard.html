@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3>Upload CSV File</h3>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <input type="file" class="form-control" name="file" accept=".csv">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Upload and Analyze</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {% if session.stats %}
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3>File Statistics</h3>
+            </div>
+            <div class="card-body">
+                <p>Number of rows: {{ session.stats.row_count }}</p>
+                <p>Number of columns: {{ session.stats.column_count }}</p>
+                <p>Numeric columns: {{ session.stats.numeric_columns|join(', ') }}</p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if session.charts %}
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3>Bar Chart</h3>
+                <button class="btn btn-sm btn-outline-secondary" onclick="resetZoom('bar-chart')">Reset Zoom</button>
+            </div>
+            <div class="card-body">
+                <div id="bar-chart" style="width: 100%; height: 400px;"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3>Line Chart</h3>
+                <button class="btn btn-sm btn-outline-secondary" onclick="resetZoom('line-chart')">Reset Zoom</button>
+            </div>
+            <div class="card-body">
+                <div id="line-chart" style="width: 100%; height: 400px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-grid">
+            <form action="{{ url_for('upload_file') }}" method="POST">
+                <input type="hidden" name="clear" value="true">
+                <button type="submit" class="btn btn-warning">Clear Current Data & Upload New File</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script id="bar-data" type="application/json">{{ session.charts.bar_chart | safe }}</script>
+<script id="line-data" type="application/json">{{ session.charts.line_chart | safe }}</script>
+
+<script>
+    // Parse chart JSON from dedicated script tags to avoid mixing template syntax inside JS code
+    var barChart = JSON.parse(document.getElementById('bar-data').textContent || '{}');
+    var lineChart = JSON.parse(document.getElementById('line-data').textContent || '{}');
+
+    // Add responsive config
+    const config = {
+        responsive: true,
+        displayModeBar: true,
+        scrollZoom: true,
+        modeBarButtonsToAdd: ['select2d', 'lasso2d']
+    };
+
+    // Enhance the layouts with better interactivity (safely merge any existing layout)
+    barChart.layout = Object.assign({}, barChart.layout || {}, {
+        hovermode: 'closest',
+        dragmode: 'zoom',
+        showlegend: true,
+        margin: { t: 50, r: 20, b: 50, l: 50 }
+    });
+
+    lineChart.layout = Object.assign({}, lineChart.layout || {}, {
+        hovermode: 'closest',
+        dragmode: 'zoom',
+        showlegend: true,
+        margin: { t: 50, r: 20, b: 50, l: 50 }
+    });
+
+    // Add hover templates if data exists
+    if (barChart.data && barChart.data[0]) {
+        barChart.data[0].hovertemplate = '<b>Value</b>: %{x}<br><b>Count</b>: %{y}<br><extra></extra>';
+    }
+    if (lineChart.data && lineChart.data[0]) {
+        lineChart.data[0].hovertemplate = '<b>Value</b>: %{y}<br><extra></extra>';
+    }
+
+    // Create the plots (guard against empty data)
+    if (barChart.data) {
+        Plotly.newPlot('bar-chart', barChart.data, barChart.layout, config);
+    }
+    if (lineChart.data) {
+        Plotly.newPlot('line-chart', lineChart.data, lineChart.layout, config);
+    }
+
+    // Function to reset zoom level
+    function resetZoom(chartId) {
+        Plotly.relayout(chartId, {
+            'xaxis.autorange': true,
+            'yaxis.autorange': true
+        });
+    }
+
+    // Make charts responsive to window resize
+    window.addEventListener('resize', function() {
+        Plotly.Plots.resize('bar-chart');
+        Plotly.Plots.resize('line-chart');
+    });
+</script>
+{% endif %}
+{% endblock %}
